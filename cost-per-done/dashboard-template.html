@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cost per done — AI work ledger</title>
+<style>
+  :root {
+    --paper:#FAFAF7; --paper-2:#F2F2EC; --white:#FFFFFF;
+    --ink:#0E0E0C; --ink-3:#3A3A35; --ink-4:#6B6B63; --ink-5:#9A9A92; --ink-7:#E4E4DA;
+    --ember:#FF5A1F; --ember-soft:#FFE4D6; --ember-ink:#B23A0E;
+    --ok:#1F7A4D; --warn:#B88500; --crit:#C23D1F;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --sans: Inter, -apple-system, "SF Pro Text", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.5 var(--sans); }
+  main { max-width:1040px; margin:0 auto; padding:32px 20px 64px; }
+  header { display:flex; justify-content:space-between; align-items:baseline; gap:16px; flex-wrap:wrap; border-bottom:1px solid var(--ink-7); padding-bottom:16px; }
+  h1 { font-size:18px; margin:0; font-weight:600; }
+  h2 { font-size:13px; font-weight:600; margin:32px 0 10px; color:var(--ink-3); }
+  .meta { font:12px var(--mono); color:var(--ink-4); }
+  .hero { margin-top:24px; background:var(--white); border:1px solid var(--ink-7); padding:24px; }
+  .hero .label { font-size:13px; color:var(--ink-4); }
+  .hero .num { font:600 48px/1.1 var(--mono); margin:6px 0; }
+  .hero .num .dot { color:var(--ember); }
+  .split { display:flex; height:8px; margin:14px 0 6px; background:var(--paper-2); }
+  .split .ai { background:var(--ember); }
+  .split .human { background:var(--ink); }
+  .legend { font:12px var(--mono); color:var(--ink-4); display:flex; gap:16px; flex-wrap:wrap; }
+  .legend i { display:inline-block; width:8px; height:8px; margin-right:6px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:1px; background:var(--ink-7); border:1px solid var(--ink-7); margin-top:16px; }
+  .kpi { background:var(--white); padding:14px 16px; }
+  .kpi .k { font-size:12px; color:var(--ink-4); }
+  .kpi .v { font:600 20px var(--mono); margin-top:4px; }
+  table { width:100%; border-collapse:collapse; background:var(--white); border:1px solid var(--ink-7); }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--ink-7); vertical-align:top; }
+  th { font-size:12px; font-weight:500; color:var(--ink-4); background:var(--paper-2); }
+  td.n, th.n { text-align:right; font-family:var(--mono); white-space:nowrap; }
+  .verdict { font-size:12px; font-weight:600; padding:2px 6px; white-space:nowrap; }
+  .v-scale { color:var(--ok); background:#E3F1E9; }
+  .v-tune { color:var(--warn); background:#F6EDD3; }
+  .v-check { color:var(--ink-3); background:var(--paper-2); }
+  .v-stop { color:var(--crit); background:var(--ember-soft); }
+  .why { font-size:12px; color:var(--ink-4); margin-top:2px; }
+  .est { font:11px var(--mono); color:var(--ember-ink); }
+  .trend { display:flex; align-items:flex-end; gap:10px; height:140px; background:var(--white); border:1px solid var(--ink-7); padding:16px 16px 28px; }
+  .bar { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; position:relative; }
+  .bar .fill { width:100%; max-width:48px; background:var(--ink); }
+  .bar.last .fill { background:var(--ember); }
+  .bar .val { font:11px var(--mono); color:var(--ink-3); margin-bottom:4px; }
+  .bar .wk { position:absolute; bottom:-20px; font:11px var(--mono); color:var(--ink-5); white-space:nowrap; }
+  .notes { background:var(--white); border:1px solid var(--ink-7); padding:16px 20px; }
+  .notes li { margin:4px 0; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  button { font:13px var(--sans); background:var(--white); border:1px solid var(--ink); padding:6px 12px; cursor:pointer; }
+  button.primary { background:var(--ink); color:var(--white); }
+  textarea { width:100%; height:140px; margin-top:10px; font:12px var(--mono); border:1px solid var(--ink-7); padding:8px; display:none; }
+  .fine { font-size:12px; color:var(--ink-4); margin-top:24px; }
+  .empty { padding:24px; color:var(--ink-4); background:var(--white); border:1px solid var(--ink-7); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title">Cost per done</h1>
+    <div class="meta" id="period"></div>
+  </header>
+
+  <section class="hero">
+    <div class="label">What it cost us to get one task done properly</div>
+    <div class="num" id="headline">—</div>
+    <div class="split"><div class="ai" id="splitAi"></div><div class="human" id="splitHuman"></div></div>
+    <div class="legend">
+      <span><i style="background:var(--ember)"></i>AI usage <b id="aiShare"></b></span>
+      <span><i style="background:var(--ink)"></i>Checking and fixing time <b id="humanShare"></b></span>
+      <span id="failedNote"></span>
+    </div>
+  </section>
+
+  <div class="kpis" id="kpis"></div>
+
+  <h2>By workload: different jobs, different answers</h2>
+  <div id="byWorkload"></div>
+
+  <h2>Cost per done, week by week</h2>
+  <div id="trend"></div>
+
+  <h2>What to do next</h2>
+  <div class="notes"><ul id="notes"></ul></div>
+
+  <h2>Every task this period</h2>
+  <div id="rows"></div>
+
+  <div class="actions">
+    <button class="primary" id="copyBtn">Copy ledger for next week</button>
+    <button id="csvBtn">Download CSV</button>
+  </div>
+  <textarea id="ledgerOut" readonly></textarea>
+
+  <p class="fine" id="fine"></p>
+</main>
+
+<script>
+/* LEDGER_START — the assistant replaces only this object each run */
+const LEDGER = {
+  "settings": {
+    "team": "Example team",
+    "currency": "USD",
+    "pricingMode": "usage",
+    "unitName": "credits",
+    "unitPrice": 0.04,
+    "seatPricePerMonth": null,
+    "tasksPerSeatPerMonth": null,
+    "hourlyRate": 75,
+    "committedCredits": true,
+    "periodStart": "2026-11-23",
+    "periodEnd": "2026-11-27"
+  },
+  "tasks": [
+    { "date": "2026-11-23", "person": "Rita", "task": "Board deck draft", "workload": "Deck or doc", "tool": "ChatGPT", "attempts": 4, "units": 120, "checkMinutes": 75, "outcome": "fixed", "manualMinutes": 180, "estimated": false },
+    { "date": "2026-11-25", "person": "Sam", "task": "Partner one-pager", "workload": "Deck or doc", "tool": "ChatGPT", "attempts": 3, "units": 80, "checkMinutes": 40, "outcome": "fixed", "manualMinutes": 90, "estimated": false },
+    { "date": "2026-11-27", "person": "Rita", "task": "Hiring plan doc", "workload": "Deck or doc", "tool": "Claude", "attempts": 2, "units": 60, "checkMinutes": 30, "outcome": "worked", "manualMinutes": 90, "estimated": false },
+    { "date": "2026-11-24", "person": "Rita", "task": "Investigate checkout bug", "workload": "Code", "tool": "Codex", "attempts": 2, "units": 260, "checkMinutes": 20, "outcome": "worked", "manualMinutes": 120, "estimated": false },
+    { "date": "2026-11-25", "person": "Ali", "task": "Add CSV export", "workload": "Code", "tool": "Codex", "attempts": 1, "units": 180, "checkMinutes": 15, "outcome": "worked", "manualMinutes": 90, "estimated": false },
+    { "date": "2026-11-26", "person": "Ali", "task": "Fix flaky test", "workload": "Code", "tool": "Codex", "attempts": 2, "units": 140, "checkMinutes": 10, "outcome": "worked", "manualMinutes": 45, "estimated": false },
+    { "date": "2026-11-23", "person": "Sam", "task": "Reply to vendor emails", "workload": "Writing", "tool": "ChatGPT", "attempts": 1, "units": 6, "checkMinutes": 4, "outcome": "worked", "manualMinutes": 15, "estimated": true },
+    { "date": "2026-11-24", "person": "Sam", "task": "Newsletter intro", "workload": "Writing", "tool": "ChatGPT", "attempts": 2, "units": 10, "checkMinutes": 10, "outcome": "worked", "manualMinutes": 30, "estimated": true },
+    { "date": "2026-11-26", "person": "Rita", "task": "Customer follow-ups", "workload": "Writing", "tool": "Claude", "attempts": 1, "units": 8, "checkMinutes": 5, "outcome": "worked", "manualMinutes": 20, "estimated": false },
+    { "date": "2026-11-24", "person": "Sam", "task": "Q3 margin check", "workload": "Numbers", "tool": "ChatGPT", "attempts": 3, "units": 45, "checkMinutes": 50, "outcome": "failed", "manualMinutes": 60, "estimated": false },
+    { "date": "2026-11-26", "person": "Sam", "task": "Pricing scenario model", "workload": "Numbers", "tool": "ChatGPT", "attempts": 4, "units": 70, "checkMinutes": 45, "outcome": "fixed", "manualMinutes": 60, "estimated": false },
+    { "date": "2026-11-27", "person": "Rita", "task": "Churn by cohort", "workload": "Numbers", "tool": "Claude", "attempts": 2, "units": 40, "checkMinutes": 35, "outcome": "abandoned", "manualMinutes": 45, "estimated": false }
+  ],
+  "history": [
+    { "week": "2026-11-09", "costPerDone": 41.2, "done": 9, "tasks": 12 },
+    { "week": "2026-11-16", "costPerDone": 36.8, "done": 11, "tasks": 13 }
+  ]
+};
+/* LEDGER_END */
+
+const S = LEDGER.settings, T = LEDGER.tasks || [], H = LEDGER.history || [];
+const DONE = new Set(["worked", "fixed"]);
+const money = v => v == null || !isFinite(v) ? "—" :
+  new Intl.NumberFormat(undefined, { style: "currency", currency: S.currency || "USD", maximumFractionDigits: v < 10 ? 2 : 0 }).format(v);
+const num = (v, d = 1) => v == null || !isFinite(v) ? "—" : Number(v).toFixed(d).replace(/\.0+$/, "");
+const pct = v => !isFinite(v) ? "—" : Math.round(v * 100) + "%";
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function aiCost(t) {
+  if (S.pricingMode === "seat") {
+    const perAttempt = (S.seatPricePerMonth || 0) / Math.max(1, S.tasksPerSeatPerMonth || 1);
+    return perAttempt * (t.attempts || 1);
+  }
+  return (t.units || 0) * (S.unitPrice || 0);
+}
+const checkCost = t => (t.checkMinutes || 0) / 60 * (S.hourlyRate || 0);
+
+function summarize(rows) {
+  const s = { tasks: rows.length, done: 0, attempts: 0, ai: 0, human: 0, checkMin: 0, manualSaved: 0, manualKnown: 0, est: 0 };
+  for (const t of rows) {
+    const ok = DONE.has(t.outcome);
+    s.done += ok ? 1 : 0;
+    s.attempts += t.attempts || 1;
+    s.ai += aiCost(t);
+    s.human += checkCost(t);
+    s.checkMin += t.checkMinutes || 0;
+    if (t.estimated) s.est++;
+    if (ok && t.manualMinutes != null) { s.manualSaved += t.manualMinutes / 60 * (S.hourlyRate || 0); s.manualKnown++; }
+  }
+  s.total = s.ai + s.human;
+  s.costPerDone = s.done ? s.total / s.done : Infinity;
+  s.successRate = s.tasks ? s.done / s.tasks : 0;
+  s.attemptsPerDone = s.done ? s.attempts / s.done : Infinity;
+  s.checkPerDone = s.done ? s.checkMin / s.done : Infinity;
+  s.humanShare = s.total ? s.human / s.total : 0;
+  s.manualPerDone = s.manualKnown ? s.manualSaved / s.manualKnown : null;
+  s.wasted = rows.filter(t => !DONE.has(t.outcome)).reduce((a, t) => a + aiCost(t) + checkCost(t), 0);
+  return s;
+}
+
+function verdict(s) {
+  if (s.tasks < 3) return ["v-check", "Too few tasks", "Log at least 3 before deciding."];
+  if (s.successRate < 0.6) return ["v-stop", "Don't scale yet", `Only ${pct(s.successRate)} worked. More seats would buy more failures.`];
+  if (s.manualPerDone != null && s.costPerDone > s.manualPerDone) return ["v-stop", "Slower than doing it yourself", `${money(s.costPerDone)} per done vs ${money(s.manualPerDone)} by hand.`];
+  if (s.attemptsPerDone > 2.5) return ["v-tune", "Try a stronger model or better inputs", `${num(s.attemptsPerDone)} runs per done. A pricier run that works first time can be cheaper.`];
+  if (s.manualPerDone != null && s.costPerDone <= s.manualPerDone / 2) return ["v-scale", "Worth scaling", `${money(s.costPerDone)} per done vs ${money(s.manualPerDone)} by hand.`];
+  if (s.humanShare > 0.8) return ["v-check", "Checking is the cost, not seats", `${pct(s.humanShare)} of the cost is review time. Fix the checking step first.`];
+  return ["v-scale", "Worth scaling", `${pct(s.successRate)} worked at ${money(s.costPerDone)} each.`];
+}
+
+function weekOf(d) {
+  const x = new Date(d + "T00:00:00"); const day = (x.getDay() + 6) % 7; x.setDate(x.getDate() - day);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+}
+
+function render() {
+  const all = summarize(T);
+  document.getElementById("title").textContent = `Cost per done — ${S.team || "AI work ledger"}`;
+  document.getElementById("period").textContent = `${S.periodStart || ""} → ${S.periodEnd || ""} · ${T.length} tasks`;
+  document.getElementById("headline").innerHTML = all.done ? money(all.costPerDone).replace(/(\.\d+)$/, '<span class="dot">$1</span>') : "Nothing finished yet";
+  document.getElementById("splitAi").style.width = pct(1 - all.humanShare);
+  document.getElementById("splitHuman").style.width = pct(all.humanShare);
+  document.getElementById("aiShare").textContent = `${money(all.ai)} · ${pct(1 - all.humanShare)}`;
+  document.getElementById("humanShare").textContent = `${money(all.human)} · ${pct(all.humanShare)}`;
+  document.getElementById("failedNote").textContent = all.wasted ? `Includes ${money(all.wasted)} spent on tasks that did not work` : "";
+
+  const kpis = [
+    ["Finished properly", `${all.done} of ${all.tasks}`],
+    ["Runs per done (incl. retries)", num(all.attemptsPerDone)],
+    ["Checking per done", all.done ? `${num(all.checkPerDone, 0)} min` : "—"],
+    ["Total spent", money(all.total)],
+    ["By hand would cost", all.manualPerDone == null ? "—" : `${money(all.manualPerDone)} each`],
+  ];
+  document.getElementById("kpis").innerHTML = kpis.map(([k, v]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+
+  const groups = {};
+  for (const t of T) (groups[t.workload || "Other"] ||= []).push(t);
+  const wl = Object.entries(groups).map(([name, rows]) => ({ name, s: summarize(rows) })).sort((a, b) => b.s.total - a.s.total);
+  document.getElementById("byWorkload").innerHTML = wl.length ? `<table><thead><tr>
+    <th>Workload</th><th class="n">Tasks</th><th class="n">Worked</th><th class="n">Runs / done</th><th class="n">Check / done</th><th class="n">AI</th><th class="n">Checking</th><th class="n">Cost / done</th><th>Verdict</th></tr></thead><tbody>
+    ${wl.map(({ name, s }) => { const [cls, label, why] = verdict(s); return `<tr>
+      <td>${esc(name)}${s.est ? ` <span class="est">${s.est} est.</span>` : ""}</td>
+      <td class="n">${s.tasks}</td><td class="n">${pct(s.successRate)}</td><td class="n">${num(s.attemptsPerDone)}</td>
+      <td class="n">${s.done ? num(s.checkPerDone, 0) + " min" : "—"}</td><td class="n">${money(s.ai)}</td><td class="n">${money(s.human)}</td>
+      <td class="n"><b>${s.done ? money(s.costPerDone) : "—"}</b></td>
+      <td><span class="verdict ${cls}">${label}</span><div class="why">${why}</div></td></tr>`; }).join("")}
+    </tbody></table>` : `<div class="empty">No tasks logged yet.</div>`;
+
+  const byWeek = {};
+  for (const t of T) (byWeek[weekOf(t.date)] ||= []).push(t);
+  const points = [...H.map(h => ({ week: h.week, v: h.costPerDone }))];
+  for (const [w, rows] of Object.entries(byWeek).sort()) {
+    const s = summarize(rows); const i = points.findIndex(p => p.week === w);
+    const p = { week: w, v: s.done ? s.costPerDone : null };
+    i >= 0 ? points[i] = p : points.push(p);
+  }
+  points.sort((a, b) => a.week.localeCompare(b.week));
+  const max = Math.max(...points.map(p => p.v || 0), 1);
+  document.getElementById("trend").innerHTML = points.length > 1 ? `<div class="trend">${points.map((p, i) => `
+    <div class="bar ${i === points.length - 1 ? "last" : ""}"><div class="val">${p.v == null ? "—" : money(p.v)}</div>
+    <div class="fill" style="height:${p.v ? Math.max(4, p.v / max * 100) : 0}%"></div><div class="wk">${p.week.slice(5)}</div></div>`).join("")}</div>`
+    : `<div class="empty">The trend appears after your second week. Paste this ledger back next time.</div>`;
+
+  const notes = [];
+  const worst = wl.filter(w => w.s.done).sort((a, b) => b.s.costPerDone - a.s.costPerDone)[0];
+  const best = wl.filter(w => verdict(w.s)[0] === "v-scale")[0];
+  if (best) notes.push(`<b>${esc(best.name)}</b> is the case for more seats: it works and costs ${money(best.s.costPerDone)} per done.`);
+  if (worst && worst !== best) notes.push(`<b>${esc(worst.name)}</b> costs the most per finished task (${money(worst.s.costPerDone)}).${worst.s.tasks >= 3 ? " " + verdict(worst.s)[2] : ""}`);
+  if (all.humanShare > 0.6) notes.push(`Most of the cost is people checking output (${pct(all.humanShare)}). A seat upgrade does not fix that. A checklist or better source data might.`);
+  if (all.wasted) notes.push(`${money(all.wasted)} went on work that did not ship. Count it, because the team still paid for it.`);
+  if (all.est) notes.push(`${all.est} task${all.est > 1 ? "s use" : " uses"} estimated usage. Swap in real numbers from your admin usage export when you can.`);
+  if (S.committedCredits) notes.push(`You are on committed credits. Spending them may not add an invoice line, but it uses up the commitment, so it still counts here.`);
+  document.getElementById("notes").innerHTML = notes.map(n => `<li>${n}</li>`).join("") || "<li>Log a week of tasks to get recommendations.</li>";
+
+  const label = { worked: "Worked", fixed: "Worked after fixes", failed: "Did not work", abandoned: "Abandoned" };
+  document.getElementById("rows").innerHTML = T.length ? `<table><thead><tr><th>Date</th><th>Who</th><th>Task</th><th>Workload</th><th>Tool</th>
+    <th class="n">Runs</th><th class="n">Check</th><th>Result</th><th class="n">Cost</th></tr></thead><tbody>
+    ${T.map(t => `<tr><td class="n">${esc(t.date)}</td><td>${esc(t.person)}</td><td>${esc(t.task)}${t.estimated ? ' <span class="est">est.</span>' : ""}</td>
+    <td>${esc(t.workload)}</td><td>${esc(t.tool)}</td><td class="n">${t.attempts || 1}</td><td class="n">${t.checkMinutes || 0} min</td>
+    <td>${label[t.outcome] || esc(t.outcome)}</td><td class="n">${money(aiCost(t) + checkCost(t))}</td></tr>`).join("")}</tbody></table>` : "";
+
+  const rate = S.pricingMode === "seat"
+    ? `AI cost per run = ${money(S.seatPricePerMonth)} seat ÷ ${S.tasksPerSeatPerMonth} tasks a month.`
+    : `AI cost = ${S.unitName || "units"} × ${money(S.unitPrice)}.`;
+  document.getElementById("fine").textContent = `Cost per done = (AI usage + checking time on every task, including ones that failed) ÷ tasks that worked. ${rate} People time at ${money(S.hourlyRate)}/hr.`;
+}
+
+function nextLedger() {
+  const s = summarize(T);
+  const history = [...H.filter(h => h.week !== weekOf(S.periodStart || T[0]?.date || "")),
+    { week: weekOf(S.periodStart || T[0]?.date), costPerDone: s.done ? +s.costPerDone.toFixed(2) : null, done: s.done, tasks: s.tasks }];
+  return JSON.stringify({ settings: S, tasks: [], history }, null, 2);
+}
+
+document.getElementById("copyBtn").onclick = async () => {
+  const text = nextLedger(), out = document.getElementById("ledgerOut");
+  out.value = text; out.style.display = "block"; out.select();
+  try { await navigator.clipboard.writeText(text); document.getElementById("copyBtn").textContent = "Copied. Paste it next week"; }
+  catch { document.getElementById("copyBtn").textContent = "Copy the text below"; }
+};
+document.getElementById("csvBtn").onclick = () => {
+  const cols = ["date", "person", "task", "workload", "tool", "attempts", "units", "checkMinutes", "outcome", "manualMinutes", "estimated"];
+  const csv = [cols.join(","), ...T.map(t => cols.map(c => `"${String(t[c] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  a.download = `cost-per-done-${S.periodEnd || "ledger"}.csv`; a.click();
+};
+
+render();
+</script>
+</body>
+</html>
