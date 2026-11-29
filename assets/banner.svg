@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" fill="none">
+  <rect width="1200" height="420" fill="#0B0B0A"/>
+  <rect x="0" y="418" width="1200" height="2" fill="#1C1C19"/>
+  <path d="M88 128h104M88 196h72M88 264h104" stroke="#F2F2EC" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="236" cy="196" r="5" fill="#FF5A1F"/>
+  <text x="268" y="212" font-family="ui-monospace, 'JetBrains Mono', monospace" font-size="42" font-weight="600" fill="#F2F2EC" letter-spacing="-1">ELI skills</text>
+  <text x="88" y="310" font-family="ui-sans-serif, Inter, system-ui, sans-serif" font-size="32" fill="#C9C9C0">Agent workflows you can copy, install, and run today.</text>
+  <text x="88" y="358" font-family="ui-sans-serif, Inter, system-ui, sans-serif" font-size="22" fill="#6B6B63">By Techbible · Claude Code · Cursor · ChatGPT · claude.ai</text>
+  <rect x="952" y="72" width="160" height="160" rx="8" stroke="#2A2A26" stroke-width="1" fill="#141412"/>
+  <path d="M992 112h80M992 152h52M992 192h80" stroke="#3A3A35" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="1056" cy="152" r="4" fill="#FF5A1F" opacity="0.9"/>
+</svg>
